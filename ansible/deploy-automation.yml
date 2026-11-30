@@ -1,0 +1,169 @@
+
+---
+- name: ENSF519 final project deployment
+  hosts: all
+  become: true
+  gather_facts: false
+
+  tasks:
+
+    # ====================================
+    # STAGE 6 - SERVER CONFIGURATION
+    # ====================================
+
+    - name: Wait for SSH connection
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+      tags: [configure]
+
+    - name: Wait for Ubuntu initialization
+      ansible.builtin.command:
+        cmd: cloud-init status --wait
+      changed_when: false
+      tags: [configure]
+
+    - name: Install required packages
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - curl
+          - ca-certificates
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+      tags: [configure]
+
+    - name: Enable Docker
+      ansible.builtin.service:
+        name: docker
+        state: started
+        enabled: true
+      tags: [configure]
+
+    - name: Download K3s installer
+      ansible.builtin.get_url:
+        url: https://get.k3s.io
+        dest: /tmp/install-k3s.sh
+        mode: "0755"
+      tags: [configure]
+
+    - name: Install Kubernetes
+      ansible.builtin.command:
+        cmd: /bin/sh /tmp/install-k3s.sh
+        creates: /usr/local/bin/k3s
+      environment:
+        INSTALL_K3S_EXEC: >-
+          server
+          --disable=traefik
+          --disable=servicelb
+      tags: [configure]
+
+    - name: Enable K3s
+      ansible.builtin.service:
+        name: k3s
+        state: started
+        enabled: true
+      tags: [configure]
+
+    - name: Wait for Kubernetes node
+      ansible.builtin.command: >
+        k3s kubectl wait
+        --for=condition=Ready
+        node --all
+        --timeout=180s
+      changed_when: false
+      tags: [configure]
+
+
+    # ====================================
+    # STAGE 7 - DOCKER CONTAINER EXECUTION
+    # ====================================
+
+    - name: Pull application image
+      ansible.builtin.command:
+        cmd: "docker pull {{ image_ref }}"
+      tags: [container]
+
+    - name: Remove previous application container
+      ansible.builtin.shell: |
+        if docker inspect motionfolio >/dev/null 2>&1; then
+          docker rm -f motionfolio
+        fi
+      tags: [container]
+
+    - name: Run Docker container
+      ansible.builtin.command: >
+        docker run -d
+        --name motionfolio
+        --restart unless-stopped
+        -p 8090:80
+        {{ image_ref }}
+      tags: [container]
+
+    - name: Verify Docker application
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8090/
+        status_code: 200
+      register: docker_health
+      until: docker_health.status | default(0) == 200
+      retries: 20
+      delay: 3
+      tags: [container]
+
+    - name: List Docker containers
+      ansible.builtin.command: docker ps
+      register: docker_output
+      changed_when: false
+      tags: [container]
+
+    - name: Display Docker output
+      ansible.builtin.debug:
+        var: docker_output.stdout_lines
+      tags: [container]
+
+
+    # ====================================
+    # STAGE 8 - KUBERNETES ORCHESTRATION
+    # ====================================
+
+    - name: Create deployment directory
+      ansible.builtin.file:
+        path: /opt/motionfolio
+        state: directory
+        mode: "0755"
+      tags: [kubernetes]
+
+    - name: Generate Kubernetes manifest
+      ansible.builtin.template:
+        src: motionfolio.yaml.j2
+        dest: /opt/motionfolio/motionfolio.yaml
+        mode: "0644"
+      tags: [kubernetes]
+
+    - name: Apply Kubernetes manifest
+      ansible.builtin.command: >
+        k3s kubectl apply
+        -f /opt/motionfolio/motionfolio.yaml
+      tags: [kubernetes]
+
+    - name: Wait for deployment rollout
+      ansible.builtin.command: >
+        k3s kubectl rollout status
+        deployment/motionfolio
+        --timeout=300s
+      changed_when: false
+      tags: [kubernetes]
+
+    - name: List Kubernetes resources
+      ansible.builtin.command: >
+        k3s kubectl get
+        nodes,pods,deployments,services
+        -o wide
+      register: kubernetes_output
+      changed_when: false
+      tags: [kubernetes]
+
+    - name: Display Kubernetes output
+      ansible.builtin.debug:
+        var: kubernetes_output.stdout_lines
+      tags: [kubernetes]

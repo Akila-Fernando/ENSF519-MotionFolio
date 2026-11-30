@@ -1,0 +1,19 @@
+.git
+.github
+node_modules
+build
+dist
+.venv
+Selenium Tests
+reports
+terraform
+ansible
+scripts
+Jenkinsfile
+*.pem
+*.key
+*.tfstate*
+*.tfplan
+*.log
+.env
+.env.*
