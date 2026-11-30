@@ -42,3 +42,40 @@ secret*.json
 # deploy/platform artifacts
 .vercel/
 package-lock.json
+
+# Others
+.git
+.github
+node_modules
+build
+dist
+.venv
+Selenium Tests
+reports
+terraform
+ansible
+scripts
+Jenkinsfile
+*.pem
+*.key
+*.tfstate*
+*.tfplan
+*.log
+.env
+.env.*
+
+.venv/
+__pycache__/
+.pytest_cache/
+reports/
+*.log
+
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+
+*.pem
+*.key
+.env

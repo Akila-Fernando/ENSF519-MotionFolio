@@ -2,6 +2,7 @@
 from urllib.parse import urljoin
 
 import pytest
+import os
 from selenium import webdriver
 from selenium.webdriver.common.by import By
 from selenium.webdriver.chrome.options import Options
@@ -54,3 +55,12 @@ def load_home(driver, base_url):
         wait.until(lambda d: not d.find_elements(By.CSS_SELECTOR, '[class*="z-[9999]"]'))
         return driver
     return _load
+
+options = webdriver.ChromeOptions()
+
+if os.getenv("CI", "").lower() == "true":
+    options.add_argument("--headless=new")
+    options.add_argument("--disable-dev-shm-usage")
+    options.add_argument("--window-size=1920,1080")
+
+driver = webdriver.Chrome(options=options)
