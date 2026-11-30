@@ -3,7 +3,7 @@ from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-from tests.helpers import section_near_top
+from helpers import section_near_top
 
 
 def test_desktop_about_navigation(load_home, driver):

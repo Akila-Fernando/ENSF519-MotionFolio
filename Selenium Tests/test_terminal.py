@@ -5,7 +5,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
-from tests.helpers import open_terminal, terminal_command
+from helpers import open_terminal, terminal_command
 
 
 def test_help_lists_commands(load_home, driver):
