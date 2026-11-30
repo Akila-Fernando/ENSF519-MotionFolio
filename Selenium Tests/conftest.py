@@ -29,14 +29,24 @@ def base_url(request):
 
 @pytest.fixture
 def driver(request):
-    options = Options()
-    if request.config.getoption("--headless"):
+    options = webdriver.ChromeOptions()
+
+    # Enable headless mode when running on Jenkins
+    is_ci = os.getenv("CI", "").lower() == "true"
+
+    # Preserve support for a local --headless argument
+    is_headless = request.config.getoption(
+        "--headless", default=False
+    )
+
+    if is_ci or is_headless:
         options.add_argument("--headless=new")
-    options.add_argument("--disable-notifications")
-    # Selenium 4.6+ uses Selenium Manager for browser driver resolution.
+        options.add_argument("--disable-dev-shm-usage")
+
+    options.add_argument("--window-size=1920,1080")
+
     browser = webdriver.Chrome(options=options)
-    browser.set_window_size(1440, 900)
-    browser.set_page_load_timeout(40)
+
     try:
         yield browser
     finally:
@@ -56,11 +66,3 @@ def load_home(driver, base_url):
         return driver
     return _load
 
-options = webdriver.ChromeOptions()
-
-if os.getenv("CI", "").lower() == "true":
-    options.add_argument("--headless=new")
-    options.add_argument("--disable-dev-shm-usage")
-    options.add_argument("--window-size=1920,1080")
-
-driver = webdriver.Chrome(options=options)
